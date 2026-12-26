@@ -103,6 +103,10 @@ td:last-child{text-align:right}
 tr.me td{background:rgba(255,200,61,.22)}
 .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:middle}
 .mute{position:fixed;z-index:5;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);font-family:var(--body);font-weight:800;font-size:13px;color:var(--text);background:var(--panel);border:2px solid var(--panel-edge);border-radius:20px;padding:5px 14px;cursor:pointer}
+#musicBtn{left:auto;right:max(24px,env(safe-area-inset-right,0px));transform:none}
+body.racing #musicBtn{right:auto;left:calc(50% - 214px);transform:translateX(-50%)}
+@media (max-width:760px){body.racing #musicBtn{left:50%;bottom:calc(50px + env(safe-area-inset-bottom,0px))}}
+body.touch-ui.racing #musicBtn{left:50%;bottom:auto;top:calc(210px + env(safe-area-inset-top,0px))}
 #mute{left:calc(50% - 106px)}
 #quit{left:calc(50% + 102px)}
 body.touch-ui #mute,body.touch-ui #quit{left:50%}
@@ -160,6 +164,7 @@ body.touch-ui .keys{display:none}
       <kbd>Shift / E</kbd><span>Använd pryl: turbo, olja eller raket</span>
       <kbd>R</kbd><span>Starta om loppet</span>
       <kbd>Esc</kbd><span>Avsluta och gå till menyn</span>
+      <kbd>N</kbd><span>Musik av och på</span>
       <kbd>M</kbd><span>Ljud av och på</span>
     </div>
   </div>
@@ -196,6 +201,7 @@ body.touch-ui .keys{display:none}
   </div>
 </div>
 
+<button class="mute" id="musicBtn">Musik: på</button>
 <button class="mute" id="mute" hidden>Ljud: på</button>
 <button class="mute" id="restart" hidden>Starta om</button>
 <button class="mute" id="quit" hidden>Avsluta</button>
@@ -1192,6 +1198,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyR' && state !== 'menu' && !e.repeat && !e.ctrlKey && !e.metaKey) start();
   if (e.code === 'Escape' && state !== 'menu') toMenu();
   if (e.code === 'KeyM') toggleMute();
+  if (e.code === 'KeyN' && !e.repeat) toggleMusic();
   if (state === 'menu') {
     if (e.code === 'ArrowLeft') selectTrack((trackIdx + TRACKS.length - 1) % TRACKS.length);
     if (e.code === 'ArrowRight') selectTrack((trackIdx + 1) % TRACKS.length);
@@ -1251,6 +1258,25 @@ function toggleMute() { muted = !muted; $('mute').textContent = 'Ljud: ' + (mute
 $('mute').addEventListener('click', e => { toggleMute(); e.currentTarget.blur(); });
 $('restart').addEventListener('click', e => { e.currentTarget.blur(); start(); });
 $('quit').addEventListener('click', e => { e.currentTarget.blur(); toMenu(); });
+
+/* ---------- musik: 'meny' och ban-id kan få egna låtar, annars spelas 'alla' ---------- */
+const MUSIC = { alla: 'level1.mp3' };
+let musicOn = store.get('gorace-music') !== 'av', musicReady = false;
+const song = new Audio(); song.loop = true; song.preload = 'none';
+function playMusic() {
+  document.body.classList.toggle('racing', state !== 'menu');
+  $('musicBtn').textContent = 'Musik: ' + (musicOn ? 'på' : 'av');
+  if (!musicOn || !musicReady || document.hidden) { song.pause(); return; }
+  const file = MUSIC[state === 'menu' ? 'meny' : track.id] || MUSIC.alla;
+  if (song.dataset.file !== file) { song.dataset.file = file; song.src = file; }
+  song.volume = state === 'menu' ? .35 : .45;
+  if (song.paused) song.play().catch(() => {});
+}
+function toggleMusic() { musicOn = !musicOn; musicReady = true; store.set('gorace-music', musicOn ? 'på' : 'av'); playMusic(); }
+$('musicBtn').addEventListener('click', e => { e.currentTarget.blur(); toggleMusic(); });
+// webbläsaren tillåter musik först efter ett klick eller en tangent
+for (const ev of ['pointerup', 'keydown']) addEventListener(ev, e => { if (musicReady || (e.target.id === 'musicBtn') || e.code === 'KeyN') return; musicReady = true; playMusic(); });
+document.addEventListener('visibilitychange', playMusic);
 
 /* ---------- HUD ---------- */
 let toastTimer = 0;
@@ -1700,13 +1726,13 @@ function beginRace() {
   camPos.copy(player.pos).addScaledVector(f, -30).setY(14); camLook.copy(player.pos);
   $('menu').hidden = true; $('result').hidden = true; $('hud').hidden = false; $('mute').hidden = $('restart').hidden = $('quit').hidden = false; $('touch').hidden = !isTouch;
   state = 'countdown'; countdown = 3.6; lastCount = 4; raceTime = 0; resultTimer = 0; renderItem();
-  toast(track.name.toUpperCase(), 900);
+  toast(track.name.toUpperCase(), 900); playMusic();
 }
 function toMenu() {
   if (NET.on) { if (NET.host) { netSend({ t: 'end' }); NET.racing = false; NET.players.forEach(p => { p.inRace = false; }); lobbyOut(); } else if (state !== 'done') netLeave(''); }
   state = 'menu'; renderTrackCards();
   $('result').hidden = true; $('hud').hidden = true; $('touch').hidden = true; $('mute').hidden = $('restart').hidden = $('quit').hidden = true; $('menu').hidden = false;
-  placeGrid(); if (NET.on) showRoom();
+  placeGrid(); playMusic(); if (NET.on) showRoom();
 }
 function onPlayerFinish() {
   sfx.finish(); toast('MÅL!', 1600);
@@ -1771,7 +1797,7 @@ function frame() {
 renderTrackCards();
 buildTrack(TRACKS[trackIdx]);
 renderCharCards();
-placeGrid();
+placeGrid(); playMusic();
 { const m = /^#rum=([A-Za-z]{4})$/.exec(location.hash); if (m) { openOnline(); $('codeIn').value = m[1].toUpperCase(); netMsg('Skriv ditt namn och tryck på GÅ MED.'); } }
 frame();
 })();
