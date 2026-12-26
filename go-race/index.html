@@ -82,6 +82,11 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--ink);color:var(-
 #netMsg{color:#ffb3a8;min-height:1.3em;text-align:center}
 .chr span{max-width:100%;overflow-wrap:anywhere}
 @media (max-width:600px){.chr{font-size:12px}.chars{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#menu .card{position:relative}
+.hero{position:fixed;left:calc((100vw - 880px)/4);bottom:14px;transform:translateX(-50%);width:auto;height:min(86vh,calc(((100vw - 880px)/2 - 36px)*2.849));max-width:none;pointer-events:none;filter:drop-shadow(0 14px 18px rgba(0,0,0,.45))}
+@media (max-width:1240px){.hero{position:absolute;left:calc(50% - min(440px,50% - 16px));top:24px;bottom:auto;transform:none;height:290px}}
+@media (max-width:760px){.hero{display:none}}
+@media (max-width:600px){#startRow{gap:8px;flex-wrap:nowrap;width:100%}#startRow .btn{font-size:19px;padding:12px 10px;flex:1}}
 .btns{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}
 .btn{pointer-events:auto;font-family:var(--display);font-size:30px;letter-spacing:.04em;color:#fff;background:linear-gradient(#ff5a5a,var(--red));border:0;border-radius:16px;padding:12px 40px;box-shadow:0 7px 0 #9c0d1c;cursor:pointer;transition:transform .08s}
 .btn.alt{background:linear-gradient(#6a8cff,#3a55d8);box-shadow:0 7px 0 #1c2a80;font-size:24px;padding:12px 28px}
@@ -138,6 +143,7 @@ body.touch-ui .keys{display:none}
 </div>
 
 <div class="overlay" id="menu">
+  <img class="hero" src="charlie.webp" alt="Charlie i röd jultröja" width="351" height="1000">
   <div class="card">
     <h1 class="logo">GO-RACE<b>3D</b></h1>
     <p class="tag">Tre varv mot åtta förare. Samla mynt för högre toppfart, kör genom frågeboxarna och använd prylarna smart.</p>
