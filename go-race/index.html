@@ -103,7 +103,13 @@ td:last-child{text-align:right}
 tr.me td{background:rgba(255,200,61,.22)}
 .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:middle}
 .mute{position:fixed;z-index:5;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);font-family:var(--body);font-weight:800;font-size:13px;color:var(--text);background:var(--panel);border:2px solid var(--panel-edge);border-radius:20px;padding:5px 14px;cursor:pointer}
-.songs{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.songbox{display:flex;flex-direction:column;align-items:center;gap:8px;width:min(320px,100%)}
+.songbox .song{width:100%}
+#songBtn{border-color:var(--gold);display:flex;justify-content:space-between;gap:12px}
+#songBtn::after{content:'▾';transition:transform .15s}
+#songBtn[aria-expanded="true"]::after{transform:rotate(180deg)}
+.songs{display:flex;flex-direction:column;gap:6px;width:100%;box-sizing:border-box;padding:8px;background:var(--panel);border:2px solid var(--panel-edge);border-radius:16px}
+.songs .song{text-align:left}
 .song{font-family:var(--display);font-size:18px;color:var(--text);background:var(--panel);border:3px solid var(--panel-edge);border-radius:14px;padding:9px 18px;cursor:pointer}
 .song:hover{transform:translateY(-2px)}
 .song[aria-pressed="true"]{border-color:var(--gold);box-shadow:0 0 0 3px rgba(255,200,61,.35)}
@@ -161,7 +167,7 @@ body.touch-ui .keys{display:none}
     <p class="sec">VÄLJ BANA</p>
     <div class="tracks" id="tracks"></div>
     <p class="sec">VÄLJ MUSIK</p>
-    <div class="songs" id="songs"></div>
+    <div class="songbox"><button class="song" id="songBtn" type="button" aria-expanded="false" aria-controls="songs"></button><div class="songs" id="songs" hidden></div></div>
     <div class="btns" id="startRow"><button class="btn" id="startBtn">STARTA LOPP</button><button class="btn alt" id="onlineBtn">SPELA ONLINE</button></div>
     <div class="keys">
       <kbd>↑ / W</kbd><span>Gasa</span>
@@ -1203,7 +1209,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyE' || e.code === 'KeyX') && state === 'race') useItem(player);
   if (e.code === 'KeyR' && state !== 'menu' && !e.repeat && !e.ctrlKey && !e.metaKey) start();
-  if (e.code === 'Escape' && state !== 'menu') toMenu();
+  if (e.code === 'Escape') { if (state !== 'menu') toMenu(); else openSongs(false); }
   if (e.code === 'KeyM') toggleMute();
   if (e.code === 'KeyN' && !e.repeat) toggleMusic();
   if (state === 'menu') {
@@ -1267,12 +1273,13 @@ $('restart').addEventListener('click', e => { e.currentTarget.blur(); start(); }
 $('quit').addEventListener('click', e => { e.currentTarget.blur(); toMenu(); });
 
 /* ---------- musik: nya låtar läggs till här och dyker upp i menyn ---------- */
-const SONGS = [{ name: 'Level 1', file: 'level1.mp3' }, { name: 'Nitro Overdrive', file: 'nitro-overdrive.mp3' }, { name: 'Pixel Velocity', file: 'pixel-velocity.mp3' }];
-let songIdx = Math.max(0, SONGS.findIndex(q => q.file === store.get('gorace-song')));
+const SONGS = [{ name: 'Level 1', file: 'musik/level1.mp3' }, { name: 'Nitro Overdrive', file: 'musik/nitro-overdrive.mp3' }, { name: 'Pixel Velocity', file: 'musik/pixel-velocity.mp3' }];
+let songIdx = Math.max(0, SONGS.findIndex(q => q.file.split('/').pop() === (store.get('gorace-song') || '').split('/').pop()));
 let musicOn = store.get('gorace-music') !== 'av', musicReady = false;
 const song = new Audio(); song.loop = true; song.preload = 'none';
 function playMusic() {
   document.body.classList.toggle('racing', state !== 'menu');
+  $('songBtn').textContent = musicOn ? '♪ ' + SONGS[songIdx].name : 'Ingen musik';
   $('songs').querySelectorAll('.song').forEach((b, i) => b.setAttribute('aria-pressed', String(i < SONGS.length ? musicOn && i === songIdx : !musicOn)));
   $('musicBtn').textContent = 'Musik: ' + (musicOn ? 'på' : 'av');
   if (!musicOn || !musicReady || document.hidden) { song.pause(); return; }
@@ -1284,8 +1291,11 @@ function playMusic() {
 $('songs').innerHTML = [...SONGS.map(q => '♪ ' + q.name), 'Ingen musik'].map(n => `<button class="song" type="button">${n}</button>`).join('');
 $('songs').querySelectorAll('.song').forEach((b, i) => b.addEventListener('click', () => {
   musicReady = true; musicOn = i < SONGS.length; if (musicOn) { songIdx = i; store.set('gorace-song', SONGS[i].file); }
-  store.set('gorace-music', musicOn ? 'på' : 'av'); playMusic();
+  store.set('gorace-music', musicOn ? 'på' : 'av'); playMusic(); openSongs(false); $('songBtn').focus();
 }));
+function openSongs(v) { $('songs').hidden = !v; $('songBtn').setAttribute('aria-expanded', String(v)); }
+$('songBtn').addEventListener('click', () => openSongs($('songs').hidden));
+addEventListener('pointerdown', e => { if (!e.target.closest('.songbox')) openSongs(false); });
 function toggleMusic() { musicOn = !musicOn; musicReady = true; store.set('gorace-music', musicOn ? 'på' : 'av'); playMusic(); }
 $('musicBtn').addEventListener('click', e => { e.currentTarget.blur(); toggleMusic(); });
 // webbläsaren tillåter musik först efter ett klick eller en tangent
