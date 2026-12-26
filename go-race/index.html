@@ -1709,6 +1709,45 @@ function syncModels(t) {
   }
 }
 
+/* ---------- avgasrök: en enda partikelsamling för alla bilar ---------- */
+const puffTex = canvasTex(64, 64, x => { for (const [a, b, q] of [[32, 32, 26], [22, 26, 17], [43, 25, 16], [25, 42, 16], [42, 41, 17]]) { const g = x.createRadialGradient(a, b, 0, a, b, q); g.addColorStop(0, 'rgba(255,255,255,.75)'); g.addColorStop(.55, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); } });
+const SMOKE = 1500, smPos = new Float32Array(SMOKE * 3), smDat = new Float32Array(SMOKE * 3), smVel = new Float32Array(SMOKE * 3), smLife = new Float32Array(SMOKE), smMax = new Float32Array(SMOKE), smSize = new Float32Array(SMOKE);
+const smGeo = new THREE.BufferGeometry(); smGeo.setAttribute('position', new THREE.BufferAttribute(smPos, 3)); smGeo.setAttribute('dat', new THREE.BufferAttribute(smDat, 3));
+const smMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, uniforms: { map: { value: puffTex }, h: { value: 600 } },
+  vertexShader: 'attribute vec3 dat; uniform float h; varying float a, c; void main(){ vec4 m = modelViewMatrix * vec4(position, 1.); a = dat.y * smoothstep(1.5, 5., -m.z); c = dat.z; gl_Position = projectionMatrix * m; gl_PointSize = a > .004 ? dat.x * h / -m.z : 0.; }',
+  fragmentShader: 'uniform sampler2D map; varying float a, c; void main(){ float k = texture2D(map, gl_PointCoord).a * a; if (k < .004) discard; gl_FragColor = vec4(vec3(c, c, c * 1.03), k); }',
+});
+const smokePts = new THREE.Points(smGeo, smMat); smokePts.frustumCulled = false; scene.add(smokePts);
+let smNext = 0;
+function puff(x, y, z, vx, vy, vz, size, life, alpha, shade) {
+  const i = smNext; smNext = (smNext + 1) % SMOKE;
+  smPos.set([x, y, z], i * 3); smVel.set([vx, vy, vz], i * 3); smLife[i] = smMax[i] = life; smSize[i] = size; smDat[i * 3 + 1] = alpha; smDat[i * 3 + 2] = shade; smVel[i * 3 + 1] = vy; smAlpha[i] = alpha;
+}
+const smAlpha = new Float32Array(SMOKE);
+function updateSmoke(dt) {
+  smokePts.visible = state !== 'menu'; if (state === 'menu') { smLife.fill(0); return; }
+  for (const k of karts) {
+    if (Math.hypot(k.pos.x - camera.position.x, k.pos.z - camera.position.z) > 110) continue;
+    const hd = k.model.g.rotation.y, sn = Math.sin(hd), cs = Math.cos(hd), v = Math.abs(k.speed), hurt = k.spin > 0;
+    // tomgång puttrar, gaspådrag ryker mer, snurrning ger svart rök
+    k.smoke = (k.smoke || 0) + dt * (hurt ? 60 : k.boost > 0 ? 60 : 16 + Math.min(34, v * .9));
+    while (k.smoke > 1) {
+      k.smoke--; const s = Math.random() < .5 ? -.45 : .45, z = -2.25, j = () => Math.random() - .5;
+      puff(k.pos.x + cs * s + sn * z, k.y + .85, k.pos.z - sn * s + cs * z, sn * (v * .74 - 2.5) + j(), .9 + Math.random() * .8, cs * (v * .74 - 2.5) + j(), .5 + Math.random() * .3, .5 + Math.random() * .4, hurt ? .85 : .62, hurt ? .1 : .56 + Math.random() * .3);
+    }
+    if (k.drift && k.y < .1) for (const s of [-1.35, 1.35]) if (Math.random() < dt * 30) puff(k.pos.x + cs * s - sn * 1.3, .3, k.pos.z - sn * s - cs * 1.3, sn * v * .2, .7, cs * v * .2, .8, .7, .4, .92);
+  }
+  for (let i = 0; i < SMOKE; i++) {
+    if (smLife[i] <= 0) { smDat[i * 3 + 1] = 0; continue; }
+    smLife[i] -= dt; const u = 1 - Math.max(0, smLife[i]) / smMax[i], q = i * 3, d = Math.exp(-2 * dt);
+    smPos[q] += smVel[q] * dt; smPos[q + 1] += smVel[q + 1] * dt; smPos[q + 2] += smVel[q + 2] * dt; smVel[q] *= d; smVel[q + 2] *= d;
+    smDat[q] = smSize[i] * (1 + u * 2.6); smDat[q + 1] = smAlpha[i] * (1 - u) * Math.min(1, u * 8 + .3);
+  }
+  smMat.uniforms.h.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
+  smGeo.attributes.position.needsUpdate = smGeo.attributes.dat.needsUpdate = true;
+}
+
 /* ---------- camera ---------- */
 const camPos = new V3(), camLook = new V3();
 function updateCamera(dt) {
@@ -1803,6 +1842,7 @@ function frame() {
   updateWorld(dt, t);
   syncModels(t);
   updateCamera(dt);
+  updateSmoke(dt);
   sun.position.set(camPos.x + 40, 90, camPos.z + 25); sun.target.position.set(camPos.x, 0, camPos.z);
   if (state !== 'menu') updateHud();
   if (engGain && AC) { const v = muted || state === 'menu' ? 0 : .035; engGain.gain.setTargetAtTime(v, AC.currentTime, .05); engOsc.frequency.setTargetAtTime(55 + Math.abs(player.speed) * 3.2 + (player.boost > 0 ? 40 : 0), AC.currentTime, .05); }
