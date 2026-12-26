@@ -1267,7 +1267,7 @@ $('restart').addEventListener('click', e => { e.currentTarget.blur(); start(); }
 $('quit').addEventListener('click', e => { e.currentTarget.blur(); toMenu(); });
 
 /* ---------- musik: nya låtar läggs till här och dyker upp i menyn ---------- */
-const SONGS = [{ name: 'Level 1', file: 'level1.mp3' }];
+const SONGS = [{ name: 'Level 1', file: 'level1.mp3' }, { name: 'Nitro Overdrive', file: 'nitro-overdrive.mp3' }, { name: 'Pixel Velocity', file: 'pixel-velocity.mp3' }];
 let songIdx = Math.max(0, SONGS.findIndex(q => q.file === store.get('gorace-song')));
 let musicOn = store.get('gorace-music') !== 'av', musicReady = false;
 const song = new Audio(); song.loop = true; song.preload = 'none';
